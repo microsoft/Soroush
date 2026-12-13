@@ -49,49 +49,45 @@ def find_topo_tm_fname(topo_name, tm_model):
     return fname_list
 
 
-fnames = find_topo_tm_fname(TOPO_NAME, TM_MODEL)
-num_paths_per_flow = 16
+if __name__ == '__main__':
+    fnames = find_topo_tm_fname(TOPO_NAME, TM_MODEL)
+    num_paths_per_flow = 16
 
-num_iter_bet = 10
-# file_name = fnames[f_idx]
-for file_name in fnames:
-    if "Uninett2010.graphml_uniform_194288830_2.0_0.46" in file_name[4]:
-        break
-problem = Problem.from_file(file_name[3], file_name[4])
-utils.revise_list_commodities(problem)
-print(file_name)
+    num_iter_bet = 10
+    # file_name = fnames[f_idx]
+    for file_name in fnames:
+        if "Uninett2010.graphml_uniform_194288830_2.0_0.46" in file_name[4]:
+            break
+    problem = Problem.from_file(file_name[3], file_name[4])
+    utils.revise_list_commodities(problem)
+    print(file_name)
 
-output = shortest_paths.all_pair_shortest_path_multi_processor(problem.G, problem.edge_idx, k=num_paths_per_flow,
-                                                               number_processors=32,
-                                                               base_split=.9, split_type=constants.EXPONENTIAL_DECAY)
-path_dict, path_edge_idx_mapping, path_path_len_mapping, path_total_path_len_mapping, path_split_ratio_mapping = output
+    output = shortest_paths.all_pair_shortest_path_multi_processor(
+        problem.G, problem.edge_idx, k=num_paths_per_flow, number_processors=32,
+        base_split=.9, split_type=constants.EXPONENTIAL_DECAY)
+    path_dict, path_edge_idx_mapping, path_path_len_mapping, path_total_path_len_mapping, path_split_ratio_mapping = output
 
-approx_water_bet_p_mcf_fid_to_flow_rate_mapping, approx_w_bet_p_mcf_dur, _ = approx_water_bet_plus_mcf.get_rates(
-    problem,
-    path_dict,
-    path_edge_idx_mapping,
-    path_path_len_mapping,
-    path_total_path_len_mapping,
-    path_split_ratio_mapping,
-    num_paths_per_flow,
-    num_iter_approx_water=1,
-    num_iter_bet=num_iter_bet,
-    link_cap=1000.0,
-    break_down=False,
-    biased_toward_low_flow_rate=False,
-    biased_alpha=0.5,
-    link_cap_scale_factor=1000.0,
-    min_beta=0,
-    num_bins=5,
-    min_epsilon=1e-2,
-)
-alpha = 2
-U = 0.1
+    approx_water_bet_p_mcf_fid_to_flow_rate_mapping, approx_w_bet_p_mcf_dur, _ = approx_water_bet_plus_mcf.get_rates(
+        problem,
+        path_dict,
+        path_edge_idx_mapping,
+        path_path_len_mapping,
+        path_total_path_len_mapping,
+        path_split_ratio_mapping,
+        num_paths_per_flow,
+        num_iter_approx_water=1,
+        num_iter_bet=num_iter_bet,
+        link_cap=1000.0,
+        break_down=False,
+        biased_toward_low_flow_rate=False,
+        biased_alpha=0.5,
+        link_cap_scale_factor=1000.0,
+        min_beta=0,
+        num_bins=5,
+        min_epsilon=1e-2,
+    )
+    alpha = 2
+    U = 0.1
 
-new_approx_water_fid_to_flow_rate_mapping, new_approx_water_dur, _ = geometric_approx_binning.max_min_approx(alpha, U,
-                                                                                                             problem,
-                                                                                                             path_dict,
-                                                                                                             1000.0,
-                                                                                                             max_epsilon=1e-6,
-                                                                                                             break_down=False,
-                                                                                                             link_cap_scale_multiplier=1000.0)
+    new_approx_water_fid_to_flow_rate_mapping, new_approx_water_dur, _ = geometric_approx_binning.max_min_approx(
+        alpha, U, problem, path_dict, 1000.0, max_epsilon=1e-6, break_down=False, link_cap_scale_multiplier=1000.0)

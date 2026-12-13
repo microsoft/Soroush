@@ -1,33 +1,61 @@
-O_epsilon = 0.0000001
+from enum import StrEnum
+
+
+O_epsilon = 1e-7
 EQUI_DEPTH_0_epsilon = 1e-7
-INFINITE_FLOW_RATE = 100000000
+INFINITE_FLOW_RATE = 1e9
 EXPONENTIAL_DECAY = 0
 EXPONENTIAL_DECAY_LEN = 1
 EXPONENTIAL_LEN = 1
 RANDOM = 2
 UNIFORM = 3
-APPROX = "approx({})"
-APPROX_MCF = "approx({})_mcf"
-APPROX_BET = "approx({})_bet"
-APPROX_BET_MCF = "approx({})_bet({})_mcf"
-APPROX_BET_MCF_BIASED = "approx({})_bet({})_biased_mcf"
-SWAN = "SWAN"
-DANNA = "Danna"
-NEW_APPROX = "Geometric Binner"
-ONE_WATERFILLING = "1-waterfilling"
+
+# class ApproximateWaterfillingSolvers(StrEnum):
+#     APPROX = "approx"
+#     APPROX_BET = "heuristic"
+#     APPROX_MCF = "approx_bet_mcf"
+#     APPROX_BET_MCF = "Equi-depth binner"
+#     APPROX_BET_MCF_BIASED = "Equi-depth binner biased"
+
+
+class MMFSolvers(StrEnum):
+    SWAN = "SWAN"
+    DANNA = "Danna"
+    NEW_APPROX = "Geometric Binner"
+    ONE_WATERFILLING = "1-waterfilling"
+    APPROX = "approx"
+    APPROX_BET = "heuristic"
+    APPROX_MCF = "approx_bet_mcf"
+    APPROX_BET_MCF = "Equi-depth binner"
+    APPROX_BET_MCF_BIASED = "Equi-depth binner biased"
+
+
+GUROBI_VERBOSITY = 0
+"Verbose "
+GUROBI_METHOD = 2
+"Default to Barrier solver"
+# NOTE: This was changed from original submission. It used to be
+#       set to `3`, but I was not able to find any case where it
+#       was truely necessary.
+GUROBI_NUMERIC_FOCUS = 1
+"Default to being somewhat careful"
+GUROBI_FEASIBILITY_TOL = 1e-9
+"Tight feasibility requirements"
+GUROBI_CROSSOVER_BASIS = -1
+"Prefer automatic choice. `1` can take very long ..."
 
 approach_to_valid_for_run_time = {
-    ONE_WATERFILLING: [
+    MMFSolvers.ONE_WATERFILLING: [
         # "model",
         ("computation", False),
         # "extract_rate",
     ],
-    APPROX: [
+    MMFSolvers.APPROX: [
         # "model",
         ("computation", False),
         # "extract_rate",
     ],
-    DANNA: [
+    MMFSolvers.DANNA: [
         # "model",
         ("feasibility_total", False),
         # "feasibility_solver",
@@ -35,23 +63,23 @@ approach_to_valid_for_run_time = {
         # "mcf_solver",
         # 'extract_rate',
     ],
-    SWAN: [
+    MMFSolvers.SWAN: [
         # 'model',
         ('mcf_total', False),
         # 'mcf_solver',
         # 'freeze_time'
     ],
-    NEW_APPROX: [
+    MMFSolvers.NEW_APPROX: [
         # 'model',
         # 'extract_rate',
         ('mcf_solver', False),
     ],
-    APPROX_BET: [
+    MMFSolvers.APPROX_BET: [
         # "model",
         ("computation", False),
         # "extract_rate",
     ],
-    APPROX_BET_MCF: [
+    MMFSolvers.APPROX_BET_MCF: [
         # "model_approx_bet_p_mcf",
         # "extract_rate_approx_bet_p_mcf",
         # "model",

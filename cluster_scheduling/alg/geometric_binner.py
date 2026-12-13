@@ -1,20 +1,19 @@
-from collections import defaultdict
-from datetime import datetime
-
-import numpy as np
 import cvxpy as cp
-
-from alg import waterfilling_utils
-from scripts.problem import Problem
-from gavel.scheduler.job_id_pair import JobIdPair
+import numpy as np
+from datetime import datetime
+from collections import defaultdict
+from ..alg import waterfilling_utils
+from ..scripts.problem import Problem
+from ..gavel.scheduler.job_id_pair import JobIdPair
 
 
 def get_rates(
-        alpha: float,
-        U: float,
-        problem: Problem,
-        min_epsilon: float,
-        break_down: bool = False):
+    alpha: float,
+    U: float,
+    problem: Problem,
+    min_epsilon: float,
+    break_down: bool = False
+):
     """ Compute the exact max-min fair solution using a single optimization.
 
     Args:
@@ -38,7 +37,7 @@ def get_rates(
     num_jobs = len(job_details)
     num_gpus = len(gpu_cap)
     output = waterfilling_utils.get_vectorized_characteristics(problem)
-    norm_throughput_coefficient, throughput_coefficient, scale_factor_vector, priority_vector = output
+    norm_throughput_coefficient, throughput_coefficient, scale_factor_vector, _ = output
     final_throughput_coefficient = norm_throughput_coefficient.reshape(num_jobs, 1) * throughput_coefficient
 
     max_demand = np.max(final_throughput_coefficient)

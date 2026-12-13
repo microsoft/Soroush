@@ -1,14 +1,11 @@
-from collections import defaultdict
-
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from utilities import constants
-from ncflow.lib import Problem
+from ..utilities import constants
+from ..ncflow.lib import Problem
 
 
 def get_routing_matrix(problem: Problem, path_edge_idx_mapping, num_paths_per_flow, link_cap, return_details=False):
-    # fid_to_sub_fid_mapping = defaultdict(list)
     fid_to_sub_fid_mapping = dict()
     list_commodities = problem.sparse_commodity_list
     num_flows = len(list_commodities)
@@ -21,15 +18,12 @@ def get_routing_matrix(problem: Problem, path_edge_idx_mapping, num_paths_per_fl
     column_list = []
     for fid, (src, dst, demand) in list_commodities:
         pid_to_idx_mapping = path_edge_idx_mapping[src, dst]
-        # sub_fid_list = fid_to_sub_fid_mapping[fid]
         sub_fid_list = []
-        for pid, lid_list in pid_to_idx_mapping.items():
+        for _, lid_list in pid_to_idx_mapping.items():
             row_list.append(lid_list)
             column_list.extend([sub_fid] * len(lid_list))
-            # sub_fid_list.append(sub_fid)
             if len(lid_list) <= 0:
                 weight_vector[sub_fid] = 0
-            # else:
             sub_fid_list.append(sub_fid)
             sub_fid += 1
         fid_to_sub_fid_mapping[fid] = sub_fid_list
@@ -41,9 +35,12 @@ def get_routing_matrix(problem: Problem, path_edge_idx_mapping, num_paths_per_fl
     column_list = np.asarray(column_list, dtype=np.int64)
     data_list = np.ones_like(row_list)
     if return_details:
-        return row_list, column_list, capacity_vector, fid_to_sub_fid_mapping, num_links + num_flows, sub_fid, weight_vector
-    routing_matrix = csr_matrix((data_list, (row_list, column_list)),
-                                shape=(num_links + num_flows, num_flows * num_paths_per_flow))
+        return \
+            row_list, column_list, capacity_vector, fid_to_sub_fid_mapping, \
+            num_links + num_flows, sub_fid, weight_vector
+    routing_matrix = csr_matrix(
+        (data_list, (row_list, column_list)),
+        shape=(num_links + num_flows, num_flows * num_paths_per_flow))
     return routing_matrix, capacity_vector, fid_to_sub_fid_mapping, weight_vector
 
 

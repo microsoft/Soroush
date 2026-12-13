@@ -5,8 +5,8 @@ from datetime import datetime
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from utilities import constants
-from ncflow.lib import problem
+from ..utilities import constants
+from ..ncflow.lib import problem
 
 
 def get_routing_matrix(problem: problem.Problem, path_edge_idx_mapping, num_paths_per_flow, split_ratios, link_cap):
@@ -39,23 +39,25 @@ def get_routing_matrix(problem: problem.Problem, path_edge_idx_mapping, num_path
     row_list = np.concatenate(row_list)
     column_list = np.asarray(column_list, dtype=np.int64)
     data_list = np.asarray(data_list)
-    routing_matrix = csr_matrix((data_list, (row_list, column_list)),
-                                shape=(num_links + num_flows, sub_fid))
+    routing_matrix = csr_matrix(
+        (data_list, (row_list, column_list)),
+        shape=(num_links + num_flows, sub_fid))
     return routing_matrix, capacity_vector, fid_to_sub_fid_mapping, sub_fid_to_fid_mapping
 
 
 def get_exponential_decay_split_ratio(problem:problem.Problem, path_edge_mapping, base=0.1):
     split_ratios = dict()
-    for fid, (src, dst, demand) in problem.sparse_commodity_list:
+    for _, (src, dst, _) in problem.sparse_commodity_list:
         num_paths = len(path_edge_mapping[src, dst])
-        # total_split = np.sum([np.power(base, i) for i in range(num_paths)])
         coeff = np.array([np.power(base, i) for i in range(num_paths)])
         split_ratios[src, dst] = coeff / np.sum(coeff)
     return split_ratios
 
 
-def get_rates(problem:problem.Problem, path_edge_mapping, link_cap, num_paths_per_flow, max_iter,
-              initial_flow_rate=constants.EXPONENTIAL_DECAY, break_down=False):
+def get_rates(
+    problem:problem.Problem, path_edge_mapping, link_cap, num_paths_per_flow, max_iter,
+    initial_flow_rate=constants.EXPONENTIAL_DECAY, break_down=False
+):
     st_time = datetime.now()
     if initial_flow_rate == constants.EXPONENTIAL_DECAY:
         split_ratios = get_exponential_decay_split_ratio(problem, path_edge_mapping)
@@ -65,11 +67,8 @@ def get_rates(problem:problem.Problem, path_edge_mapping, link_cap, num_paths_pe
     fid_to_total_flow_rate_mapping = defaultdict(lambda: [0] * num_paths_per_flow)
 
     for i in range(max_iter):
-        routing_matrix, capacity_vector, fid_to_sub_fid_mapping, sub_fid_to_fid_mapping = get_routing_matrix(problem,
-                                                                                                             path_edge_mapping,
-                                                                                                             num_paths_per_flow,
-                                                                                                             split_ratios,
-                                                                                                             link_cap)
+        routing_matrix, capacity_vector, fid_to_sub_fid_mapping, sub_fid_to_fid_mapping = get_routing_matrix(
+            problem, path_edge_mapping, num_paths_per_flow, split_ratios, link_cap)
 
         fid_to_sub_fid_mapping_copy = copy.deepcopy(fid_to_sub_fid_mapping)
         demand_unit = 0.1
@@ -116,10 +115,11 @@ def get_rates(problem:problem.Problem, path_edge_mapping, link_cap, num_paths_pe
             per_flow_rate = np.compress(flow_mask, per_flow_rate)
 
         split_ratios = defaultdict(lambda: [0] * num_paths_per_flow)
-        for fid, (src, dst, demand) in problem.sparse_commodity_list:
+        for fid, (src, dst, _) in problem.sparse_commodity_list:
             total_flow = np.sum(final_flow_rate[fid_to_sub_fid_mapping_copy[fid]])
             for sidx, sub_fid in enumerate(fid_to_sub_fid_mapping_copy[fid]):
                 fid_to_total_flow_rate_mapping[(src, dst)][sidx] = final_flow_rate[sub_fid]
                 split_ratios[(src, dst)][sidx] = final_flow_rate[sub_fid] / total_flow
+
     dur = (datetime.now() - st_time).total_seconds()
     return fid_to_total_flow_rate_mapping, dur

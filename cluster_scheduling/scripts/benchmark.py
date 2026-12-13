@@ -1,29 +1,21 @@
-import os
-import sys
-from collections import defaultdict
-
-import numpy as np
 import random
-
-sys.path.append(os.path.abspath(os.path.join('../gavel/scheduler')))
-sys.path.append(os.path.abspath(os.path.join('../')))
-from job_id_pair import JobIdPair
-import utils as gavel_utils
-from alg import gavel_max_min_fairness_waterfilling
-from alg import approx_waterfiller
-from alg import adapt_waterfiller
-from alg import equi_depth_binner
-from alg import geometric_binner
-from alg import sorting_network_exact
-from scripts.problem import Problem
-from utilities import constants
+import numpy as np
+from collections import defaultdict
+from ..alg import *
+from ..scripts.problem import Problem
+from ..utilities import constants
+from ..gavel.scheduler import utils as gavel_utils
+from ..gavel.scheduler.job_id_pair import JobIdPair
+from .. import GAVEL_DIR
 
 
 np.set_printoptions(precision=3, suppress=True)
 
 
 def create_problem_instance(num_jobs, cluster_spec, seed, ss_share, introduce_skew):
-    oracle_throughputs = gavel_utils.read_all_throughputs_json_v2("../gavel/scheduler/simulation_throughputs.json")
+    oracle_throughputs = gavel_utils.read_all_throughputs_json_v2(
+        str(GAVEL_DIR / 'scheduler' / 'simulation_throughputs.json')
+    )
     priority_list = [1, 2, 4, 8]
     rng = random.Random()
     rng.seed(seed)
@@ -103,20 +95,19 @@ def sweep(all_num_jobs, num_trials, ss_share, introduce_skew):
             'k80': max(num_jobs // 4, 1),
         }
         for i in range(num_trials):
-            throughputs, scale_factors, priority_mapping, problem = create_problem_instance(num_jobs, cluster_spec, seed=i,
-                                                                                            ss_share=ss_share, introduce_skew=introduce_skew)
+            throughputs, scale_factors, priority_mapping, problem = create_problem_instance(
+                num_jobs, cluster_spec, seed=i, ss_share=ss_share, introduce_skew=introduce_skew)
 
             print("======================", f"{constants.GAVEL}-w-waterfilling")
-            allocation, runtime = gavel_max_min_fairness_waterfilling.get_allocation(throughputs, scale_factors, priority_mapping,
-                                                                                     cluster_spec, ss_share,
-                                                                                     waterfilling_enabled=True)
+            allocation, runtime = gavel_max_min_fairness_waterfilling.get_allocation(
+                throughputs, scale_factors, priority_mapping, cluster_spec, ss_share, waterfilling_enabled=True)
             all_runtimes[constants.GAVEL][num_jobs].append(runtime)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_effective_throughputs[constants.GAVEL][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.GAVEL}-wo-waterfilling")
-            allocation, runtime = gavel_max_min_fairness_waterfilling.get_allocation(throughputs, scale_factors, priority_mapping, cluster_spec,
-                                                                                     ss_share, waterfilling_enabled=False)
+            allocation, runtime = gavel_max_min_fairness_waterfilling.get_allocation(
+                throughputs, scale_factors, priority_mapping, cluster_spec, ss_share, waterfilling_enabled=False)
             all_runtimes[constants.GAVEL + "-wo-waterfilling"][num_jobs].append(runtime)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_effective_throughputs[constants.GAVEL + "-wo-waterfilling"][num_jobs].append(effective_throughputs)
@@ -140,49 +131,59 @@ def sweep(all_num_jobs, num_trials, ss_share, introduce_skew):
             all_effective_throughputs[constants.APPROX_BET.format(1, 10)][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET.format(1, 2)}-prio-thru-aware")
-            allocation, runtime = adapt_waterfiller.get_rates(problem, num_iter_approx_water=1, num_iter_adapt_water=2,
-                                                              biased_toward_lower_norm_eff_thru=False,
-                                                              biased_alpha=0.5,
-                                                              priority_aware=True, throughput_aware=False)
+            allocation, runtime = adapt_waterfiller.get_rates(
+                problem, num_iter_approx_water=1, num_iter_adapt_water=2,
+                biased_toward_lower_norm_eff_thru=False,
+                biased_alpha=0.5,
+                priority_aware=True, throughput_aware=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET.format(1, 2) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET.format(1, 2) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET.format(1, 2) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET.format(1, 4)}-prio-thru-aware")
-            allocation, runtime = adapt_waterfiller.get_rates(problem, num_iter_approx_water=1, num_iter_adapt_water=4,
-                                                              biased_toward_lower_norm_eff_thru=False,
-                                                              biased_alpha=0.5,
-                                                              priority_aware=True, throughput_aware=False)
+            allocation, runtime = adapt_waterfiller.get_rates(
+                problem, num_iter_approx_water=1, num_iter_adapt_water=4,
+                biased_toward_lower_norm_eff_thru=False,
+                biased_alpha=0.5,
+                priority_aware=True, throughput_aware=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET.format(1, 4) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET.format(1, 4) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET.format(1, 4) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET.format(1, 6)}-prio-thru-aware")
-            allocation, runtime = adapt_waterfiller.get_rates(problem, num_iter_approx_water=1, num_iter_adapt_water=6,
-                                                              biased_toward_lower_norm_eff_thru=False,
-                                                              biased_alpha=0.5,
-                                                              priority_aware=True, throughput_aware=False)
+            allocation, runtime = adapt_waterfiller.get_rates(
+                problem, num_iter_approx_water=1, num_iter_adapt_water=6,
+                biased_toward_lower_norm_eff_thru=False,
+                biased_alpha=0.5,
+                priority_aware=True, throughput_aware=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET.format(1, 6) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET.format(1, 6) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET.format(1, 6) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET.format(1, 8)}-prio-thru-aware")
-            allocation, runtime = adapt_waterfiller.get_rates(problem, num_iter_approx_water=1, num_iter_adapt_water=8,
-                                                              biased_toward_lower_norm_eff_thru=False,
-                                                              biased_alpha=0.5,
-                                                              priority_aware=True, throughput_aware=False)
+            allocation, runtime = adapt_waterfiller.get_rates(
+                problem, num_iter_approx_water=1, num_iter_adapt_water=8,
+                biased_toward_lower_norm_eff_thru=False,
+                biased_alpha=0.5,
+                priority_aware=True, throughput_aware=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET.format(1, 8) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET.format(1, 8) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET.format(1, 8) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET.format(1, 10)}-prio-thru-aware")
-            allocation, runtime = adapt_waterfiller.get_rates(problem, num_iter_approx_water=1, num_iter_adapt_water=10,
-                                                              biased_toward_lower_norm_eff_thru=False,
-                                                              biased_alpha=0.5,
-                                                              priority_aware=True, throughput_aware=False)
+            allocation, runtime = adapt_waterfiller.get_rates(
+                problem, num_iter_approx_water=1, num_iter_adapt_water=10,
+                biased_toward_lower_norm_eff_thru=False,
+                biased_alpha=0.5,
+                priority_aware=True, throughput_aware=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET.format(1, 10) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET.format(1, 10) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET.format(1, 10) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             # print("======================", f"{constants.APPROX_MCF.format(1)}-prio-thru-aware")
             # allocation, runtime = approx_water_plus_mcf.get_rates(problem, num_approx_iter=1, priority_aware=True,
@@ -192,9 +193,10 @@ def sweep(all_num_jobs, num_trials, ss_share, introduce_skew):
             # all_effective_throughputs[constants.APPROX_MCF.format(1) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET_MCF.format(1, 10)}-prio-thru-aware")
-            allocation, runtime = equi_depth_binner.get_rates(problem, num_iter_approx_water=1, num_iter_bet=2,
-                                                              priority_aware=True, min_epsilon=1e-6, k=1, alpha=0,
-                                                              min_beta=1e-4, num_bins=5, throughput_aware=False)
+            allocation, runtime = equi_depth_binner.get_rates(
+                problem, num_iter_approx_water=1, num_iter_bet=2,
+                priority_aware=True, min_epsilon=1e-6, k=1, alpha=0,
+                min_beta=1e-4, num_bins=5, throughput_aware=False)
             # allocation, runtime = approx_water_bet_plus_mcf.get_rates(problem, num_iter_approx_water=1, num_iter_bet=2,
             #                                                           priority_aware=True, epsilon=0.995, k=1, alpha=0,
             #                                                           beta=0.99, throughput_aware=False,
@@ -202,17 +204,20 @@ def sweep(all_num_jobs, num_trials, ss_share, introduce_skew):
             #                                                           biased_approx_bet_alpha=0.5)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware"][num_jobs].append(effective_throughputs)
 
             print("======================", f"{constants.APPROX_BET_MCF.format(1, 10)}-prio-thru-aware-biased")
-            allocation, runtime = equi_depth_binner.get_rates(problem, num_iter_approx_water=1, num_iter_bet=2,
-                                                              min_epsilon=1e-6, k=1, alpha=0, min_beta=0, num_bins=5,
-                                                              priority_aware=True, throughput_aware=False,
-                                                              biased_toward_lower_norm_eff_thru=True,
-                                                              biased_approx_bet_alpha=0.5, break_down=False)
+            allocation, runtime = equi_depth_binner.get_rates(
+                problem, num_iter_approx_water=1, num_iter_bet=2,
+                min_epsilon=1e-6, k=1, alpha=0, min_beta=0, num_bins=5,
+                priority_aware=True, throughput_aware=False,
+                biased_toward_lower_norm_eff_thru=True,
+                biased_approx_bet_alpha=0.5, break_down=False)
             effective_throughputs = compute_effective_throughput(problem, allocation, throughputs)
             all_runtimes[constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware-biased"][num_jobs].append(runtime)
-            all_effective_throughputs[constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware-biased"][num_jobs].append(effective_throughputs)
+            all_effective_throughputs[
+                constants.APPROX_BET_MCF.format(1, 10) + "-prio-thru-aware-biased"][num_jobs].append(effective_throughputs)
 
             print("======================", constants.GEOMETRIC_BINNER)
             allocation, runtime = geometric_binner.get_rates(2, 0.1, problem, 1e-8)
@@ -262,7 +267,8 @@ def compute_effective_throughput(problem: Problem, allocation, throughputs):
 
 
 def get_runtimes_and_effective_throughputs(num_jobs_list, ss_share, introduce_skew):
-    all_runtimes, all_effective_throughputs = sweep(num_jobs_list, num_trials=1, ss_share=ss_share, introduce_skew=introduce_skew)
+    all_runtimes, all_effective_throughputs = \
+        sweep(num_jobs_list, num_trials=1, ss_share=ss_share, introduce_skew=introduce_skew)
     return all_runtimes, all_effective_throughputs
 
 

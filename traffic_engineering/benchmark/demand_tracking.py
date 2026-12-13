@@ -1,19 +1,10 @@
-#!/usr/bin/env python
-
-from glob import glob
 import numpy as np
-
-import sys
-
-sys.path.append('..')
-
-from alg import danna_practical_max_min_fair as danna_solver
-from alg import approx_water_bet_plus_mcf as eb_solver
-from alg import approx_water_bet as heuristic_solver
-from alg import swan_max_min_approx as swan_solver
-from scripts import benchmark_plot_utils
-from utilities import constants, utils, shortest_paths
-from ncflow.lib import Problem
+from glob import glob
+from ..alg import *
+from ..scripts import benchmark_plot_utils
+from ..utilities import utils, shortest_paths
+from ..utilities.constants import *
+from ..ncflow.lib.problem import Problem
 
 
 TOPOLOGY = 'Cogentco.graphml'
@@ -21,12 +12,8 @@ TM_MODEL = 'uniform'
 SCALE_FACTOR = 32.0
 
 
-def generate_sequence_of_tms(seed_prob,
-                             num_tms,
-                             rel_delta_abs_mean,
-                             rel_delta_std,
-                             traffic_format,
-                             seed=1):
+def generate_sequence_of_tms(
+    seed_prob, num_tms, rel_delta_abs_mean, rel_delta_std, traffic_format, seed=1):
     problems = [seed_prob]
     mean_load = np.mean(seed_prob.traffic_matrix.tm)
     # The mean and std arguments are relative to this traffic matrix;
@@ -58,23 +45,25 @@ def generate_sequence_of_tms(seed_prob,
 
 class Danna(object):
     def __init__(self):
-        self.solver = danna_solver
+        self.solver = danna_practical_max_min_fair
         self.feasibility_grb_method = 1
         self.mcf_grb_method = 2
-        self.approach_name = constants.DANNA
+        self.approach_name = MMFSolvers.DANNA
         self.run_time = None
         self.fid_to_per_path_rate = None
 
     def solve(self, problem, path_output, num_paths_per_flow, link_cap):
         utils.revise_list_commodities(problem)
         path_dict, _, _, _, _ = path_output
-        output = self.solver.get_rates(0, problem, paths=path_dict, link_cap=link_cap,
-                                       feasibility_grb_method=self.feasibility_grb_method,
-                                       mcf_grb_method=self.mcf_grb_method)
-        fid_to_total_rate, fid_to_per_path_rate, dur, run_time_dict = output
-        effective_dur = benchmark_plot_utils.get_output_run_time(self.approach_name,
-                                                                 run_time_dict,
-                                                                 constants.approach_to_valid_for_run_time)
+        output = self.solver.get_rates(
+            0, problem, paths=path_dict, link_cap=link_cap,
+            feasibility_grb_method=self.feasibility_grb_method,
+            mcf_grb_method=self.mcf_grb_method)
+        _, fid_to_per_path_rate, dur, run_time_dict = output
+        effective_dur = benchmark_plot_utils.get_output_run_time(
+            self.approach_name,
+            run_time_dict,
+            approach_to_valid_for_run_time)
         self.run_time = effective_dur
         self.fid_to_per_path_rate = fid_to_per_path_rate
 
@@ -99,35 +88,37 @@ class INSTANTDANNA(Danna):
 
 class EB(object):
     def __init__(self, topo_name):
-        self.approach_name = constants.APPROX_BET_MCF
+        self.approach_name = MMFSolvers.APPROX_BET_MCF
         self.run_time = None
         self.fid_to_per_path_rate = None
         self.num_bins, self.min_epsilon, self.min_beta, self.k, self.link_cap_scale_factor, self.num_iter_approx, self.num_iter_bet, self.base_split = \
-            constants.TOPOLOGY_TO_APPROX_BET_MCF_PARAMS[topo_name]
+            TOPOLOGY_TO_APPROX_BET_MCF_PARAMS[topo_name]
         self.mcf_grb_method = 2
 
     def solve(self, problem, path_output, num_paths_per_flow, link_cap):
         utils.revise_list_commodities(problem)
         path_dict, path_edge_idx_mapping, path_path_len_mapping, path_total_path_len_mapping, path_split_ratio_mapping = path_output
-        output = eb_solver.get_rates(problem, path_dict,
-                                     path_edge_idx_mapping,
-                                     path_path_len_mapping,
-                                     path_total_path_len_mapping,
-                                     path_split_ratio_mapping,
-                                     num_paths_per_flow,
-                                     num_iter_approx_water=self.num_iter_approx,
-                                     num_iter_bet=self.num_iter_bet,
-                                     link_cap=link_cap,
-                                     mcf_grb_method=self.mcf_grb_method,
-                                     num_bins=self.num_bins,
-                                     min_beta=self.min_beta,
-                                     min_epsilon=self.min_epsilon,
-                                     k=self.k,
-                                     alpha=0,
-                                     link_cap_scale_factor=self.link_cap_scale_factor)
-        fid_to_flow_rate_mapping, dur, run_time_dict = output
-        self.run_time = benchmark_plot_utils.get_output_run_time(self.approach_name, run_time_dict,
-                                                                 constants.approach_to_valid_for_run_time)
+        output = approx_water_bet_plus_mcf.get_rates(
+            problem, path_dict,
+            path_edge_idx_mapping,
+            path_path_len_mapping,
+            path_total_path_len_mapping,
+            path_split_ratio_mapping,
+            num_paths_per_flow,
+            num_iter_approx_water=self.num_iter_approx,
+            num_iter_bet=self.num_iter_bet,
+            link_cap=link_cap,
+            mcf_grb_method=self.mcf_grb_method,
+            num_bins=self.num_bins,
+            min_beta=self.min_beta,
+            min_epsilon=self.min_epsilon,
+            k=self.k,
+            alpha=0,
+            link_cap_scale_factor=self.link_cap_scale_factor)
+        fid_to_flow_rate_mapping, _, run_time_dict = output
+        self.run_time = benchmark_plot_utils.get_output_run_time(
+            self.approach_name, run_time_dict,
+            approach_to_valid_for_run_time)
         self.fid_to_flow_rate = fid_to_flow_rate_mapping
 
     @property
@@ -145,26 +136,28 @@ class EB(object):
 
 class Heuristic(object):
     def __init__(self, topo_name):
-        self.approach_name = constants.APPROX_BET
+        self.approach_name = MMFSolvers.APPROX_BET
         self.run_time = None
         self.fid_to_per_path_rate = None
-        _, _, _, _, _, self.num_iter_approx, self.num_iter_bet, _ = constants.TOPOLOGY_TO_APPROX_BET_MCF_PARAMS[topo_name]
+        _, _, _, _, _, self.num_iter_approx, self.num_iter_bet, _ = TOPOLOGY_TO_APPROX_BET_MCF_PARAMS[topo_name]
 
     def solve(self, problem, path_output, num_paths_per_flow, link_cap):
         utils.revise_list_commodities(problem)
-        path_dict, path_edge_idx_mapping, path_path_len_mapping, path_total_path_len_mapping, path_split_ratio_mapping = path_output
-        output = heuristic_solver.get_rates(problem,
-                                            path_split_ratio_mapping,
-                                            num_paths_per_flow,
-                                            num_iter_approx_water=self.num_iter_approx,
-                                            num_iter_bet=self.num_iter_bet,
-                                            link_cap=link_cap,
-                                            path_edge_idx_mapping=path_edge_idx_mapping,
-                                            path_path_len_mapping=path_path_len_mapping,
-                                            bias_toward_low_flow_rate=False)
-        fid_to_flow_rate_mapping, dur, _, run_time_dict = output
-        self.run_time = benchmark_plot_utils.get_output_run_time(self.approach_name, run_time_dict,
-                                                                 constants.approach_to_valid_for_run_time)
+        _, path_edge_idx_mapping, path_path_len_mapping, _, path_split_ratio_mapping = path_output
+        output = approx_water_bet.get_rates(
+            problem,
+            path_split_ratio_mapping,
+            num_paths_per_flow,
+            num_iter_approx_water=self.num_iter_approx,
+            num_iter_bet=self.num_iter_bet,
+            link_cap=link_cap,
+            path_edge_idx_mapping=path_edge_idx_mapping,
+            path_path_len_mapping=path_path_len_mapping,
+            bias_toward_low_flow_rate=False)
+        fid_to_flow_rate_mapping, _, _, run_time_dict = output
+        self.run_time = benchmark_plot_utils.get_output_run_time(
+            self.approach_name, run_time_dict,
+            approach_to_valid_for_run_time)
         self.fid_to_flow_rate = fid_to_flow_rate_mapping
 
     @property
@@ -182,7 +175,7 @@ class Heuristic(object):
 
 class SWAN(object):
     def __init__(self):
-        self.approach_name = constants.SWAN
+        self.approach_name = MMFSolvers.SWAN
         self.alpha = 2
         self.U = 0.1
         self.mcf_grb_method = 2
@@ -190,12 +183,14 @@ class SWAN(object):
     def solve(self, problem, path_output, num_paths_per_flow, link_cap):
         path_dict, _, _, _, _ = path_output
         utils.revise_list_commodities(problem)
-        swan_output = swan_solver.max_min_approx(self.alpha, self.U, problem, path_dict, link_cap,
-                                                 mcf_grb_method=self.mcf_grb_method,
-                                                 break_down=False)
+        swan_output = swan_max_min_approx.max_min_approx(
+            self.alpha, self.U, problem, path_dict, link_cap,
+            mcf_grb_method=self.mcf_grb_method,
+            break_down=False)
         fid_to_flow_rate_mapping, dur, run_time_dict = swan_output
-        self.run_time = benchmark_plot_utils.get_output_run_time(self.approach_name, run_time_dict,
-                                                                 constants.approach_to_valid_for_run_time)
+        self.run_time = benchmark_plot_utils.get_output_run_time(
+            self.approach_name, run_time_dict,
+            approach_to_valid_for_run_time)
         self.fid_to_flow_rate = fid_to_flow_rate_mapping
 
     @property
@@ -220,11 +215,13 @@ class INSTANTSWAN(SWAN):
 def compute_satisfied_demand(problem, sol_dict, residual_factor):
     if sol_dict is None:
         residual_dict = {(s_k, t_k): d_k * residual_factor for _, (s_k, t_k, d_k) in problem.commodity_list}
-        assigned_rates = {(s_k, t_k): 0 for _, (s_k, t_k, d_k) in problem.commodity_list}
+        assigned_rates = {(s_k, t_k): 0 for _, (s_k, t_k, _) in problem.commodity_list}
         return assigned_rates, residual_dict, problem.traffic_matrix.tm.copy() * residual_factor
 
-    curr_demand_dict = {(s_k, t_k): d_k
-                        for _, (s_k, t_k, d_k) in problem.commodity_list}
+    curr_demand_dict = {
+        (s_k, t_k): d_k
+            for _, (s_k, t_k, d_k) in problem.commodity_list
+    }
     assigned_rates = dict()
     residual_dict = dict()
     residual_tm = np.zeros_like(problem.traffic_matrix.tm)
@@ -345,20 +342,22 @@ if __name__ == '__main__':
     rel_delta_std = 0.12
     num_paths_per_flow = 16
     link_cap = 1000.0
-    traffic_format = '../outputs/demand_tracking_traffic/' + TOPOLOGY + '_' + TM_MODEL + '_' + \
-                     str(SCALE_FACTOR) + '_' + str(idx) + '_' + str(rel_delta_abs_mean) + '_' + \
-                     str(rel_delta_std)
+    traffic_format = \
+        '../outputs/demand_tracking_traffic/' + TOPOLOGY + '_' + TM_MODEL + '_' + \
+        str(SCALE_FACTOR) + '_' + str(idx) + '_' + str(rel_delta_abs_mean) + '_' + \
+        str(rel_delta_std)
 
     # numbers borrowed from NCFlow
-    problems = generate_sequence_of_tms(seed_prob,
-                                        num_tms,
-                                        rel_delta_abs_mean=rel_delta_abs_mean,
-                                        rel_delta_std=rel_delta_std,
-                                        traffic_format=traffic_format)
+    problems = generate_sequence_of_tms(
+        seed_prob,
+        num_tms,
+        rel_delta_abs_mean=rel_delta_abs_mean,
+        rel_delta_std=rel_delta_std,
+        traffic_format=traffic_format)
     print_total_demand(problems)
 
-    path_output = shortest_paths.all_pair_shortest_path_multi_processor(seed_prob.G, seed_prob.edge_idx,
-                                                                        k=num_paths_per_flow, number_processors=32)
+    path_output = shortest_paths.all_pair_shortest_path_multi_processor(
+        seed_prob.G, seed_prob.edge_idx, k=num_paths_per_flow)
 
     for algo in ALG_LIST:
         print('Algo: {}'.format(algo.name))

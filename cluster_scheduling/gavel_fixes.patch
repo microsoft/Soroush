@@ -1,0 +1,22 @@
+diff --git a/scheduler/policies/max_min_fairness_water_filling.py b/scheduler/policies/max_min_fairness_water_filling.py
+index b5a83e6..a051990 100644
+--- a/scheduler/policies/max_min_fairness_water_filling.py
++++ b/scheduler/policies/max_min_fairness_water_filling.py
+@@ -147,7 +147,7 @@ class WaterFillingAlgorithm:
+ 
+             self._lp = cp.Problem(self._lp_objective, constraints)
+ 
+-        result = self._lp.solve(solver='ECOS', warm_start=True)
++        result = self._lp.solve(solver=cp.GUROBI, warm_start=True)
+ 
+         return x.value, self._lp_objective.value, mask
+ 
+@@ -226,7 +226,7 @@ class WaterFillingAlgorithm:
+ 
+             self._milp = cp.Problem(objective, constraints)
+ 
+-        result = self._milp.solve(solver='GLPK_MI', warm_start=True)
++        result = self._milp.solve(solver=cp.GUROBI, warm_start=True)
+         if self._milp.status != "optimal":
+             raise Exception("WARNING: Non-optimal allocation in _get_bottleneck_jobs()!")
+ 

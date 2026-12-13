@@ -1,12 +1,9 @@
-import os
-import multiprocessing
-
 import numpy as np
-
+import multiprocessing
 from itertools import product
-
-from cluster_scheduling.utilities import utils
-from cluster_scheduling.scripts import problem
+from ..utilities import utils
+from ..scripts import problem
+from .. import CS_DIR
 
 
 THROUGHPUT_MODELS = ['gavel']
@@ -16,17 +13,18 @@ NUM_GPUS_MODEL = ['uniform']
 SCALE_FACTORS = [1., 2., 4., 8., 16., 32., 64., 128.]
 
 
-PROBLEM_DIR = "./generated_problems/"
+PROBLEM_DIR = CS_DIR / 'generated_problems'
 NUM_SAMPLES = 5
 
 
 def create_problem(args):
     throughput_mode, job_mode, problem_scale_factor, cluster_spec = args
-    thru_model_dir = os.path.join(PROBLEM_DIR, throughput_mode)
+    thru_model_dir = PROBLEM_DIR / throughput_mode
     for _ in range(NUM_SAMPLES):
-        curr_problem = problem.get_problem(cluster_spec, throughput_mode, job_mode,
-                                           seed=np.random.randint(2 ** 31 - 1),
-                                           problem_scale_factor=problem_scale_factor)
+        curr_problem = problem.get_problem(
+            cluster_spec, throughput_mode, job_mode,
+            seed=np.random.randint(2 ** 31 - 1),
+            problem_scale_factor=problem_scale_factor)
         curr_problem.print_stats()
         curr_problem.serialize_as_pickle(thru_model_dir)
 
@@ -34,7 +32,7 @@ def create_problem(args):
 if __name__ == "__main__":
     utils.ensure_dir(PROBLEM_DIR)
     for throughput_model in THROUGHPUT_MODELS:
-        thru_model_dir = os.path.join(PROBLEM_DIR, throughput_model)
+        thru_model_dir = PROBLEM_DIR / throughput_model
         utils.ensure_dir(thru_model_dir)
 
     pool = multiprocessing.Pool(10)

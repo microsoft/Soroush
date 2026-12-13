@@ -1,19 +1,19 @@
-from collections import defaultdict
-from datetime import datetime
-
 import numpy as np
+from datetime import datetime
+from collections import defaultdict
+from . import waterfilling_utils
+from ..scripts.problem import Problem
+from ..gavel.scheduler.job_id_pair import JobIdPair
 
-from alg import waterfilling_utils
-from scripts.problem import Problem
-from gavel.scheduler.job_id_pair import JobIdPair
 
-
-def get_rates(problem: Problem,
-              num_iter: int,
-              priority_aware: bool = False,
-              throughput_aware: bool = False,
-              break_down: bool = False,
-              return_matrix: bool = False):
+def get_rates(
+    problem: Problem,
+    num_iter: int,
+    priority_aware: bool = False,
+    throughput_aware: bool = False,
+    break_down: bool = False,
+    return_matrix: bool = False
+):
     """ A fast heuristic to compute an approximate max-min fair solution without any optimizations.
 
     Args:
