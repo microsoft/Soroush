@@ -1,12 +1,13 @@
 import numpy as np
 from scipy.sparse import csr_matrix
+from ..utilities import constants
+from ..scripts.problem import Problem
 
-from scripts.problem import Problem
-from utilities import constants
 
-
-def get_routing_matrix(problem: Problem, scale_factor_vector=None, priority_aware=False, throughput_aware=False,
-                       return_details=False):
+def get_routing_matrix(
+    problem: Problem, scale_factor_vector=None, priority_aware=False, throughput_aware=False,
+    return_details=False
+):
     if priority_aware or throughput_aware:
         assert not return_details
         return get_heterogeneous_routing_matrix(problem, priority_aware, throughput_aware)
@@ -16,7 +17,6 @@ def get_routing_matrix(problem: Problem, scale_factor_vector=None, priority_awar
 
 
 def get_homogeneous_routing_matrix(problem: Problem, scale_factor_vector=None, return_details=False):
-
     if scale_factor_vector is None:
         _, _, scale_factor_vector, _ = get_vectorized_characteristics(problem)
     list_jobs = problem.sparse_job_list
@@ -37,8 +37,9 @@ def get_homogeneous_routing_matrix(problem: Problem, scale_factor_vector=None, r
     row_list = np.concatenate((row_list_1, row_list_2))
     column_list = np.concatenate((column_list_1, column_list_2))
     scale_factor_data_list = np.concatenate((scale_list_1, scale_list_2))
-    scale_matrix = csr_matrix((scale_factor_data_list, (row_list, column_list)),
-                              shape=(max_gpu_id, sub_jid))
+    scale_matrix = csr_matrix(
+        (scale_factor_data_list, (row_list, column_list)),
+        shape=(max_gpu_id, sub_jid))
 
     jid_to_sub_jid_mapping = np.arange(sub_jid).reshape(num_jobs, num_gpu_types)
 
@@ -54,12 +55,13 @@ def get_homogeneous_routing_matrix(problem: Problem, scale_factor_vector=None, r
 
 def get_heterogeneous_routing_matrix(problem: Problem, priority_aware=False, throughput_aware=False):
     output_v = get_vectorized_characteristics(problem)
-    normalized_throughput_coeff, throughput_coeff, scale_factor_vector, priority_vector = output_v
+    _, throughput_coeff, scale_factor_vector, priority_vector = output_v
     weight_matrix = np.ones_like(throughput_coeff.flatten())
     num_jobs = len(problem.sparse_job_list)
 
-    output = get_routing_matrix(problem, scale_factor_vector=scale_factor_vector,
-                                priority_aware=False, throughput_aware=False, return_details=True)
+    output = get_routing_matrix(
+        problem, scale_factor_vector=scale_factor_vector,
+        priority_aware=False, throughput_aware=False, return_details=True)
     scale_matrix, row_list, column_list, capacity_vector, jid_to_sub_jid_mapping, num_rows, num_sub_jobs = output
 
     if priority_aware:
@@ -76,8 +78,9 @@ def get_heterogeneous_routing_matrix(problem: Problem, priority_aware=False, thr
     scale_data_list_2 = weight_matrix
     scale_data_list = np.concatenate((scale_data_list_1, scale_data_list_2))
 
-    scale_matrix = csr_matrix((scale_data_list, (row_list, column_list)),
-                              shape=(num_rows, num_sub_jobs))
+    scale_matrix = csr_matrix(
+        (scale_data_list, (row_list, column_list)),
+        shape=(num_rows, num_sub_jobs))
     return scale_matrix, weight_matrix, capacity_vector, jid_to_sub_jid_mapping, num_sub_jobs
 
 
@@ -122,8 +125,9 @@ def get_heterogeneous_routing_matrix_1(problem: Problem, priority_aware=False, t
         capacity_vector[max_gpu_id] = 1
         max_gpu_id += 1
 
-    scale_matrix = csr_matrix((scale_factor_data_list, (row_list, column_list)),
-                              shape=(num_gpu_types + num_jobs, sub_jid))
+    scale_matrix = csr_matrix(
+        (scale_factor_data_list, (row_list, column_list)),
+        shape=(num_gpu_types + num_jobs, sub_jid))
     return scale_matrix, weight_matrix, capacity_vector, jid_to_sub_jid_mapping, sub_jid
 
 

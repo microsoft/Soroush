@@ -2,17 +2,20 @@ from collections import defaultdict
 from datetime import datetime
 
 import numpy as np
-from gurobi import *
+from gurobipy import tupledict, tuplelist, GRB, Model, quicksum
 
-from ncflow.lib import problem
+from ..utilities import constants
+from ..ncflow.lib import problem
 
 MODEL_TIME = 'model'
 EXTRACT_RATE = 'extract_rate'
 MCF_SOLVER = 'mcf_solver'
 
 
-def max_min_approx(alpha, U, problem: problem.Problem, paths, link_cap, max_epsilon,
-                   break_down=False, link_cap_scale_multiplier=1, mcf_grb_method=2, num_grb_threads=0):
+def max_min_approx(
+    alpha, U, problem: problem.Problem, paths, link_cap, max_epsilon,
+    break_down=False, link_cap_scale_multiplier=1, mcf_grb_method=2, num_grb_threads=0
+):
     run_time_dict = dict()
     run_time_dict[MODEL_TIME] = 0
     run_time_dict[EXTRACT_RATE] = 0
@@ -52,7 +55,7 @@ def max_min_approx(alpha, U, problem: problem.Problem, paths, link_cap, max_epsi
             list_flows.append((src, dst, k + 1))
 
     m = Model()
-    m.setParam(GRB.param.OutputFlag, 0)
+    m.setParam(GRB.param.OutputFlag, constants.GUROBI_VERBOSITY)
     m.setParam(GRB.param.Method, mcf_grb_method)
     m.setParam(GRB.param.Threads, num_grb_threads)
 
@@ -63,19 +66,19 @@ def max_min_approx(alpha, U, problem: problem.Problem, paths, link_cap, max_epsi
     init_rate = U / link_cap_scale_multiplier
     for _, (i, j, demand) in problem.sparse_commodity_list:
         m.addLConstr(flow.sum(i, j, '*') == flowpath.sum(i, j, '*'))
-        m.addLConstr(flow.sum(i, j, '*'), GRB.LESS_EQUAL, demand / link_cap_scale_multiplier)
-        m.addLConstr(flow.sum(i, j, '*'), GRB.GREATER_EQUAL, 0)
-        m.addLConstr(flow[i, j, 0], GRB.LESS_EQUAL, init_rate)
+        m.addLConstr(flow.sum(i, j, '*') <= demand / link_cap_scale_multiplier)
+        m.addLConstr(flow.sum(i, j, '*') == 0)
+        m.addLConstr(flow[i, j, 0] <= init_rate)
         obj += multiply_coeffs[0] * flow[i, j, 0]
         for k in range(T):
             if bounds[k] > demand:
                 break
-            m.addLConstr(flow[i, j, k + 1], GRB.LESS_EQUAL, bounds[k + 1] - bounds[k])
+            m.addLConstr(flow[i, j, k + 1] <= bounds[k + 1] - bounds[k])
             obj += multiply_coeffs[k + 1] * flow[i, j, k + 1]
 
     for e in link_src_dst_path_dict:
         sum_flow = quicksum(flowpath[key] for key in link_src_dst_path_dict[e])
-        m.addLConstr(sum_flow, GRB.LESS_EQUAL, link_cap, name=f"capacity_{e}")
+        m.addLConstr(sum_flow <= link_cap, name=f"capacity_{e}")
 
     m.setObjective(obj, GRB.MAXIMIZE)
     run_time_dict[MODEL_TIME] = (datetime.now() - st_time).total_seconds()
@@ -107,6 +110,6 @@ def max_min_approx(alpha, U, problem: problem.Problem, paths, link_cap, max_epsi
         return flow_id_to_flow_rate_mapping, (time_model, time_optimize, time_retrieve)
 
     duration = (datetime.now() - st_time).total_seconds()
-    print(f"geometric approx binner total time: {duration}")
-    print(f"geometric approx binner run_time_dict max min fair {run_time_dict}")
+    print(f"Geometric Approx Binner total time: {duration}")
+    print(f"Geometric Approx Binner run_time_dict max min fair {run_time_dict}")
     return flow_id_to_flow_rate_mapping, duration, run_time_dict

@@ -4,18 +4,19 @@ from datetime import datetime
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from alg import waterfilling_utils
-from utilities import constants
-from ncflow.lib.problem import Problem
+from . import waterfilling_utils
+from ..utilities import constants
+from ..ncflow.lib.problem import Problem
 
 MODEL_TIME = "model"
 COMPUTATION_TIME = "computation"
 EXTRACT_RATE = "extract_rate"
 
 
-def get_routing_matrix(sub_fid_path_len_vector, num_paths_per_flow, row_list, column_list, num_tokens, num_rows,
-                       num_cols, split_ratio_mapping, bias_toward_low_flow_rates=False, bias_flow_rate=None, bias_alpha=None):
-
+def get_routing_matrix(
+    sub_fid_path_len_vector, num_paths_per_flow, row_list, column_list, num_tokens, num_rows,
+    num_cols, split_ratio_mapping, bias_toward_low_flow_rates=False, bias_flow_rate=None, bias_alpha=None
+):
     bias_coeff = num_tokens
     if bias_toward_low_flow_rates:
         max_flow_rate = np.average(bias_flow_rate)
@@ -31,9 +32,11 @@ def get_routing_matrix(sub_fid_path_len_vector, num_paths_per_flow, row_list, co
     return routing_matrix
 
 
-def get_rates(problem: Problem, path_split_ratio_mapping, num_paths_per_flow, num_iter_approx_water, num_iter_bet,
-              link_cap, path_characteristics=None, path_edge_idx_mapping=None, path_path_len_mapping=None,
-              break_down=False, bias_toward_low_flow_rate=False, bias_alpha=None, return_matrix=False, return_details=False):
+def get_rates(
+    problem: Problem, path_split_ratio_mapping, num_paths_per_flow, num_iter_approx_water, num_iter_bet,
+    link_cap, path_characteristics=None, path_edge_idx_mapping=None, path_path_len_mapping=None,
+    break_down=False, bias_toward_low_flow_rate=False, bias_alpha=None, return_matrix=False, return_details=False
+):
     run_time_dict = dict()
     run_time_dict[MODEL_TIME] = 0
     run_time_dict[COMPUTATION_TIME] = 0
@@ -42,23 +45,26 @@ def get_rates(problem: Problem, path_split_ratio_mapping, num_paths_per_flow, nu
     assert num_iter_approx_water == 1
     st_time = datetime.now()
     if path_characteristics is None:
-        path_characteristics = waterfilling_utils.get_vectorized_path_characteristics(problem, path_edge_idx_mapping,
-                                                                                      path_path_len_mapping,
-                                                                                      num_paths_per_flow)
+        path_characteristics = waterfilling_utils.get_vectorized_path_characteristics(
+            problem, path_edge_idx_mapping,
+            path_path_len_mapping,
+            num_paths_per_flow)
     sub_fid_path_len_vector, edge_idx_vector, demand_vector, path_exist_vector, num_sub_flows = path_characteristics
     list_commodities = problem.sparse_commodity_list
     num_flows = len(list_commodities)
     num_tokens = num_paths_per_flow
-    split_ratios = waterfilling_utils.get_split_ratios_all_flows(list_commodities, path_split_ratio_mapping,
-                                                                 num_flows, num_paths_per_flow)
+    split_ratios = waterfilling_utils.get_split_ratios_all_flows(
+        list_commodities, path_split_ratio_mapping,
+        num_flows, num_paths_per_flow)
     bias_flow_rate = None
     if bias_toward_low_flow_rate:
         bias_flow_rate = np.ones(shape=len(list_commodities))
     flow_id_to_flow_rate_mapping = defaultdict(list)
 
-    output = waterfilling_utils.get_routing_matrix(problem, num_paths_per_flow, sub_fid_path_len_vector,
-                                                   edge_idx_vector, demand_vector, num_sub_flows, link_cap,
-                                                   return_details=True)
+    output = waterfilling_utils.get_routing_matrix(
+        problem, num_paths_per_flow, sub_fid_path_len_vector,
+        edge_idx_vector, demand_vector, num_sub_flows, link_cap,
+        return_details=True)
     row_list, column_list, capacity_vector_cop, num_rows = output
 
     ones_flows = np.ones(shape=num_sub_flows)
@@ -81,9 +87,10 @@ def get_rates(problem: Problem, path_split_ratio_mapping, num_paths_per_flow, nu
     for iter_bet_no in range(num_iter_bet):
         if break_down:
             checkpoint = datetime.now()
-        routing_matrix = get_routing_matrix(sub_fid_path_len_vector, num_paths_per_flow, row_list, column_list,
-                                            num_tokens, num_rows, num_sub_flows, split_ratios,
-                                            bias_toward_low_flow_rate, bias_flow_rate, bias_alpha=bias_alpha)
+        routing_matrix = get_routing_matrix(
+            sub_fid_path_len_vector, num_paths_per_flow, row_list, column_list,
+            num_tokens, num_rows, num_sub_flows, split_ratios,
+            bias_toward_low_flow_rate, bias_flow_rate, bias_alpha=bias_alpha)
 
         capacity_vector = capacity_vector_cop
 
@@ -102,8 +109,9 @@ def get_rates(problem: Problem, path_split_ratio_mapping, num_paths_per_flow, nu
             lid = sorted_idx[idx]
             start, stop = routing_matrix.indptr[lid],  routing_matrix.indptr[lid + 1]
             non_zero_indices = routing_matrix.indices[start:stop]
-            _apply_congestion(routing_matrix.data[start:stop], per_flow_rate, non_zero_indices, capacity_vector[lid],
-                              update_rate=True)
+            _apply_congestion(
+                routing_matrix.data[start:stop], per_flow_rate, non_zero_indices,
+                capacity_vector[lid], update_rate=True)
             idx += 1
 
         final_flow_rate = per_flow_rate

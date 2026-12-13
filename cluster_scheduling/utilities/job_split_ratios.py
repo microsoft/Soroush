@@ -1,6 +1,6 @@
 import numpy as np
 
-from utilities import constants
+from . import constants
 
 
 def get_exponential_decay_split_ratio(num_gpus, base):

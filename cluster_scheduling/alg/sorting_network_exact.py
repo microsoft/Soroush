@@ -1,16 +1,16 @@
-from collections import defaultdict
-
-import numpy as np
 import cvxpy as cp
-
+import numpy as np
 from datetime import datetime
-from gavel.scheduler.job_id_pair import JobIdPair
-from scripts.problem import Problem
+from collections import defaultdict
+from ..scripts.problem import Problem
+from ..gavel.scheduler.job_id_pair import JobIdPair
 
 
-def get_rates(problem: Problem,
-              epsilon: float = 0.99,
-              break_down: bool = False):
+def get_rates(
+    problem: Problem,
+    epsilon: float = 0.99,
+    break_down: bool = False
+):
     """ Compute the exact max-min fair solution using a single optimization.
 
     Args:
@@ -58,11 +58,12 @@ def get_rates(problem: Problem,
     sorted_vars = opt_vars[final_vars]
 
     objective = cp.Maximize(cp.sum(cp.multiply(obj_coeff_vector, sorted_vars)))
-    constraints = [allocation_vars >= 0,
-                   cp.sum(cp.multiply(scale_factor_vector, allocation_vars), axis=0) <= gpu_cap,
-                   cp.sum(allocation_vars, axis=1) <= 1,
-                   opt_vars[min_const_list_lh] <= opt_vars[min_const_list_rh],
-                   opt_vars[bin_const_s1] + opt_vars[bin_const_s2] <= opt_vars[bin_const_s3] + opt_vars[bin_const_s4]]
+    constraints = [
+        allocation_vars >= 0,
+        cp.sum(cp.multiply(scale_factor_vector, allocation_vars), axis=0) <= gpu_cap,
+        cp.sum(allocation_vars, axis=1) <= 1,
+        opt_vars[min_const_list_lh] <= opt_vars[min_const_list_rh],
+        opt_vars[bin_const_s1] + opt_vars[bin_const_s2] <= opt_vars[bin_const_s3] + opt_vars[bin_const_s4]]
 
     model = cp.Problem(objective, constraints)
     if break_down:
@@ -70,7 +71,11 @@ def get_rates(problem: Problem,
     _ = model.solve(solver=cp.GUROBI, verbose=True, Method=2, QCPDual=0, Crossover=0)
     end_time = datetime.now()
     if break_down:
-        dur = ((checkpoint_1 - st_time).total_seconds(), (checkpoint_2 - checkpoint_1).total_seconds(), (end_time - checkpoint_2).total_seconds())
+        dur = (
+            (checkpoint_1 - st_time).total_seconds(),
+            (checkpoint_2 - checkpoint_1).total_seconds(),
+            (end_time - checkpoint_2).total_seconds()
+        )
     else:
         dur = (end_time - st_time).total_seconds()
     final_job_allocation_matrix = allocation_vars.value
@@ -99,9 +104,10 @@ def _get_pairwise_sorting_network_constraints(num_jobs):
         b = a
         c = 0
         while b < num_jobs:
-            _create_comparison_constraints(a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh,
-                                           max_const_list_rh, bin_const_s1, bin_const_s2, bin_const_s3, bin_const_s4, final_vars,
-                                           curr_max_alloc_var_id)
+            _create_comparison_constraints(
+                a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh,
+                max_const_list_rh, bin_const_s1, bin_const_s2, bin_const_s3, bin_const_s4, final_vars,
+                curr_max_alloc_var_id)
             curr_max_alloc_var_id += 2
             b += 1
             c += 1
@@ -118,9 +124,10 @@ def _get_pairwise_sorting_network_constraints(num_jobs):
             b = (d + 1) * a
             c = 0
             while b < num_jobs:
-                _create_comparison_constraints(d * a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh,
-                                               max_const_list_rh, bin_const_s1, bin_const_s2, bin_const_s3,
-                                               bin_const_s4, final_vars, curr_max_alloc_var_id)
+                _create_comparison_constraints(
+                    d * a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh,
+                    max_const_list_rh, bin_const_s1, bin_const_s2, bin_const_s3,
+                    bin_const_s4, final_vars, curr_max_alloc_var_id)
                 curr_max_alloc_var_id += 2
                 c += 1
                 b += 1
@@ -131,14 +138,17 @@ def _get_pairwise_sorting_network_constraints(num_jobs):
         a = a // 2
         e = 2 * e + 1
 
-    output = (final_vars, min_const_list_lh, min_const_list_rh,
-              max_const_list_lh, max_const_list_rh, bin_const_s1,
-              bin_const_s2, bin_const_s3, bin_const_s4, curr_max_alloc_var_id)
+    output = (
+        final_vars, min_const_list_lh, min_const_list_rh,
+        max_const_list_lh, max_const_list_rh, bin_const_s1,
+        bin_const_s2, bin_const_s3, bin_const_s4, curr_max_alloc_var_id)
     return output
 
 
-def _create_comparison_constraints(a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh, max_const_list_rh,
-                                   bin_const_s1, bin_const_s2, bin_const_s3, bin_const_s4, final_vars, curr_max_alloc_var_id):
+def _create_comparison_constraints(
+    a, b, min_const_list_lh, min_const_list_rh, max_const_list_lh, max_const_list_rh,
+    bin_const_s1, bin_const_s2, bin_const_s3, bin_const_s4, final_vars, curr_max_alloc_var_id
+):
     t1 = curr_max_alloc_var_id
     t2 = curr_max_alloc_var_id + 1
     sorted_args = np.sort([b, b - a])

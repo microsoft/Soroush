@@ -9,10 +9,12 @@ from gavel.scheduler.job_id_pair import JobIdPair
 from alg import waterfilling_utils
 
 
-def get_rates(problem: Problem, num_iter_approx_water, num_iter_adapt_water, normalized_throughput_coeff=None,
-              throughput_coeff=None, scale_factor_vector=None, priority_vector=None, priority_aware=False,
-              throughput_aware=False, break_down=False, return_matrix=False, biased_toward_lower_norm_eff_thru=False,
-              biased_alpha=None):
+def get_rates(
+    problem: Problem, num_iter_approx_water, num_iter_adapt_water, normalized_throughput_coeff=None,
+    throughput_coeff=None, scale_factor_vector=None, priority_vector=None, priority_aware=False,
+    throughput_aware=False, break_down=False, return_matrix=False, biased_toward_lower_norm_eff_thru=False,
+    biased_alpha=None
+):
     """  A fast heuristic to compute an approximate max-min fair solution without any optimizations.
 
     Args:
@@ -58,13 +60,14 @@ def get_rates(problem: Problem, num_iter_approx_water, num_iter_adapt_water, nor
         if break_down:
             checkpoint = datetime.now()
 
-        scale_matrix, weight_matrix = _get_scale_matrix(scale_factor_vector, priority_vector, row_list, column_list, num_tokens,
-                                                        num_rows, num_sub_jobs, num_jobs, num_sub_jobs, num_gpu_types,
-                                                        split_ratios, priority_aware=priority_aware,
-                                                        throughput_aware=throughput_aware,
-                                                        biased_toward_lower_norm_eff_thru=biased_toward_lower_norm_eff_thru,
-                                                        bias_allocation_weight=bias_allocation_weight,
-                                                        bias_alpha=biased_alpha)
+        scale_matrix, weight_matrix = _get_scale_matrix(
+            scale_factor_vector, priority_vector, row_list, column_list, num_tokens,
+            num_rows, num_sub_jobs, num_jobs, num_sub_jobs, num_gpu_types,
+            split_ratios, priority_aware=priority_aware,
+            throughput_aware=throughput_aware,
+            biased_toward_lower_norm_eff_thru=biased_toward_lower_norm_eff_thru,
+            bias_allocation_weight=bias_allocation_weight,
+            bias_alpha=biased_alpha)
         if break_down:
             routing_matrix_dur += (datetime.now() - checkpoint).total_seconds()
             checkpoint = datetime.now()
@@ -118,9 +121,11 @@ def get_rates(problem: Problem, num_iter_approx_water, num_iter_adapt_water, nor
     return job_id_to_job_rate_mapping, dur
 
 
-def _get_scale_matrix(scale_factor_vector, priority_vector, row_list, column_list, num_tokens, num_rows, num_cols,
-                      num_jobs, num_sub_jobs, num_gpus, split_ratio_mapping, priority_aware=False, throughput_aware=False,
-                      biased_toward_lower_norm_eff_thru=False, bias_allocation_weight=None, bias_alpha=None):
+def _get_scale_matrix(
+    scale_factor_vector, priority_vector, row_list, column_list, num_tokens, num_rows, num_cols,
+    num_jobs, num_sub_jobs, num_gpus, split_ratio_mapping, priority_aware=False, throughput_aware=False,
+    biased_toward_lower_norm_eff_thru=False, bias_allocation_weight=None, bias_alpha=None
+):
     assert not throughput_aware
 
     bias_coeff = 1

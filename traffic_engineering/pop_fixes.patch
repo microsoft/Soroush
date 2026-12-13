@@ -1,0 +1,123 @@
+diff --git a/traffic_engineering/ext/modularity/FastCommunity_w_GPL_v1.0.1/Makefile b/traffic_engineering/ext/modularity/FastCommunity_w_GPL_v1.0.1/Makefile
+index 881cbae..57521ba 100755
+--- a/traffic_engineering/ext/modularity/FastCommunity_w_GPL_v1.0.1/Makefile
++++ b/traffic_engineering/ext/modularity/FastCommunity_w_GPL_v1.0.1/Makefile
+@@ -14,11 +14,14 @@ CCFLAGS = -O3 -fomit-frame-pointer -funroll-loops -fforce-addr -fexpensive-optim
+ LDFLAGS = 
+ 
+ ### local program information
+-EXEC=FastCommunity_wMH
++ifeq ($(OS),Windows_NT)
++EXE = .exe
++endif
++EXEC=FastCommunity_wMH$(EXE)
+ SOURCES= fastcommunity_w_mh.cc
+ 
+ ### intermediate objects
+-OBJECTS = $(SOURCES: .cc=.o)
++OBJECTS = $(SOURCES:.cc=.o)
+ 
+ ### includes
+ INCLUDES = 
+diff --git a/traffic_engineering/lib/algorithms/ncflow/ncflow_edge_per_iter.py b/traffic_engineering/lib/algorithms/ncflow/ncflow_edge_per_iter.py
+index 6334044..438daf0 100755
+--- a/traffic_engineering/lib/algorithms/ncflow/ncflow_edge_per_iter.py
++++ b/traffic_engineering/lib/algorithms/ncflow/ncflow_edge_per_iter.py
+@@ -647,7 +647,7 @@ class NCFlowEdgePerIter(AbstractFormulation):
+ 
+             # Stop early if we're within 5%
+             if curr_prob.total_demand / init_total_demand < 0.05:
+-                self._print("within 5\% of optimality gap; stopping early")
++                self._print("within 5\\% of optimality gap; stopping early")
+                 break
+ 
+             flow_before_current_iter = sum(nc.obj_val for nc in self._ncflows[:-1])
+@@ -656,7 +656,7 @@ class NCFlowEdgePerIter(AbstractFormulation):
+                 and nc.obj_val / flow_before_current_iter < 0.05
+             ):
+                 self._print(
+-                    "less than 5\% improvement in last iteration; stopping early"
++                    "less than 5\\% improvement in last iteration; stopping early"
+                 )
+                 break
+ 
+diff --git a/traffic_engineering/lib/partitioning/fm_partitioning.py b/traffic_engineering/lib/partitioning/fm_partitioning.py
+index 6ed61a5..f912a54 100755
+--- a/traffic_engineering/lib/partitioning/fm_partitioning.py
++++ b/traffic_engineering/lib/partitioning/fm_partitioning.py
+@@ -5,6 +5,7 @@ import numpy as np
+ import os
+ import re
+ import subprocess
++import sys
+ 
+ 
+ class FMPartitioning(AbstractPartitioningMethod):
+@@ -14,7 +15,12 @@ class FMPartitioning(AbstractPartitioningMethod):
+     if not os.path.exists(run_folder):
+         os.makedirs(run_folder)
+     exe_folder = os.path.join(TL_DIR, "ext", "modularity", "FastCommunity_w_GPL_v1.0.1")
+-    fm_exe = os.path.join(exe_folder, "FastCommunity_wMH")
++    # g++ appends .exe on Windows; without it the existence check never passes
++    fm_exe = os.path.join(
++        exe_folder,
++        "FastCommunity_wMH"
++        + (".exe" if sys.platform in ("win32", "cygwin", "msys") else ""),
++    )
+     if not os.path.exists(fm_exe):
+         curr_dir = os.getcwd()
+         os.chdir(exe_folder)
+@@ -50,7 +56,7 @@ class FMPartitioning(AbstractPartitioningMethod):
+                 self.fm_exe
+                 + " -f "
+                 + wpfile
+-                + ' | grep ^Q | sort -g -r -k3 | head -n 1 | sed -e "s/\[/ /g" | sed -e "s/\]/ /g" | awk \'{print $2}\''
++                + ' | grep ^Q | sort -g -r -k3 | head -n 1 | sed -e "s/\\[/ /g" | sed -e "s/\\]/ /g" | awk \'{print $2}\''
+             )
+             print("cmd=[{}]".format(cmd))
+ 
+@@ -68,16 +74,16 @@ class FMPartitioning(AbstractPartitioningMethod):
+ 
+         # Extract time
+         output = os.popen('grep "Total Time:" {}'.format(temp_fname)).read()
+-        match = re.match("Total Time: (\d+(\.\d+)?) seconds", output)
++        match = re.match("Total Time: (\\d+(\\.\\d+)?) seconds", output)
+         self.runtime = float(match.group(1))
+ 
+         # Extract modularity score
+         output = os.popen(
+-            'grep "^Q\['
++            'grep "^Q\\['
+             + str(fm_param)
+-            + '\]" '
++            + '\\]" '
+             + temp_fname
+-            + ' | sed -e "s/\[/ /g" | sed -e "s/\]/ /g" | awk \'{print $4}\''
++            + ' | sed -e "s/\\[/ /g" | sed -e "s/\\]/ /g" | awk \'{print $4}\''
+         ).read()
+         self.modularity = float(output)
+         print("Modularity:", self.modularity)
+diff --git a/traffic_engineering/lib/partitioning/utils.py b/traffic_engineering/lib/partitioning/utils.py
+index fce99ac..0409c4b 100755
+--- a/traffic_engineering/lib/partitioning/utils.py
++++ b/traffic_engineering/lib/partitioning/utils.py
+@@ -4,7 +4,7 @@ from collections import defaultdict
+ from ..graph_utils import compute_in_or_out_flow
+ import sys
+ from itertools import permutations
+-from networkx.algorithms.community import coverage as cov
++from networkx.algorithms.community import partition_quality
+ 
+ 
+ # Serialize topology and partition_vector to graphml file, to visualize in
+@@ -37,7 +37,9 @@ def coverage(prob, p_v):
+             set(np.argwhere(p_v == part_id).flatten()) for part_id in np.unique(p_v)
+         ]
+ 
+-    return cov(prob.G, convert_to_list_of_sets(p_v))
++    # networkx 3.0 removed community.coverage; partition_quality returns (coverage, performance)
++    cov, _ = partition_quality(prob.G, convert_to_list_of_sets(p_v))
++    return cov
+ 
+ 
+ def size_of_largest_partition(p_v):

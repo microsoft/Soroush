@@ -1,14 +1,21 @@
-cvxpy==1.2.1
-ecos==2.0.13
-joblib==1.2.0
-matplotlib==3.5.2
-networkx==2.8.5
-numpy==1.23.1
-pandas==1.4.3
-pillow==10.3.0
-psutil==5.9.8
-scikit-learn==1.5.0
-scipy==1.11.0
-scs==3.2.4.post1
-seaborn==0.11.2
-sklearn==0.0
+# Replaced ECOS with Clarabel, as CVXPY now treats that as its default
+# conic solver. If there were instances of `cvxpy.ECOS` anywhere, they
+# have been updated to `cvxpy.clarabel`
+clarabel>=0.5.0
+cvxpy>=1.9.4
+joblib>=1.5.3
+matplotlib>=3.11.2
+networkx>=3.7
+numpy>=2.5.4
+pandas>=3.1.1
+pillow>=13.0.0
+psutil>=7.2.2
+# This originally pointed to place-holder Scikit Learn, so it has been
+# replaced
+scikit-learn>=1.9.1
+scipy>=1.18.1
+scs>=3.3.2
+seaborn>=0.13.2
+gurobipy>=13.0.0
+# A dependency of POP that was actually missing ...
+kmodes>=0.12.2

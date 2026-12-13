@@ -5,13 +5,30 @@ from multiprocessing import Manager, Process
 import networkx as nx
 import numpy as np
 
-from utilities import constants, path_split_ratio
+from . import constants, path_split_ratio
+from typing import List, Dict, Tuple, Optional
 
 
-def all_pair_shortest_path_multi_processor(topology, edge_idx_dict, k, number_processors, base_split=1,
-                                           split_type=constants.EXPONENTIAL_DECAY, return_dict=None):
+PathDescription = Tuple[
+    Dict[Tuple[int, int], List[List[int]]],
+    Dict[Tuple[int, int], Dict[int, np.ndarray]],
+    Dict[Tuple[int, int], Dict[int, int]],
+    Dict[Tuple[int, int], List[int]],
+    Dict[Tuple[int, int], np.ndarray]
+]
+
+
+def all_pair_shortest_path_multi_processor(
+    topology: nx.DiGraph,
+    edge_idx_dict: Dict[Tuple[int, int], int],
+    k: int,
+    number_processors: int = 8,
+    base_split: float = 1,
+    split_type=constants.EXPONENTIAL_DECAY,
+    return_dict: Optional[Dict[int, PathDescription]] = None
+) -> PathDescription:
     index = 0
-    processor_index_src_dst_dict = dict()
+    processor_index_src_dst_dict: Dict[int, List[Tuple[int, int]]] = dict()
     for (i, j) in itertools.combinations(topology, 2):
         index_processor = index % number_processors
         if index_processor not in processor_index_src_dst_dict:
@@ -19,21 +36,25 @@ def all_pair_shortest_path_multi_processor(topology, edge_idx_dict, k, number_pr
         processor_index_src_dst_dict[index_processor].append((i, j))
         index += 1
 
-    if not return_dict:
+    if return_dict is None:
         manager = Manager()
         return_dict = manager.dict()
 
-    process_list = list()
-    for i in processor_index_src_dst_dict:
-        process_list.append(Process(target=k_shortest_path_list,
-                                    args=(topology, edge_idx_dict, processor_index_src_dst_dict[i], k,
-                                          base_split, split_type, return_dict, i)))
-
+    process_list = [
+        Process(
+            target=k_shortest_path_list,
+            args=(
+                topology, edge_idx_dict, processor_index_src_dst_dict[i], k,
+                base_split, split_type, return_dict, i
+            )
+        ) for i in processor_index_src_dst_dict
+    ]
+    for i, proc in enumerate(process_list):
+        proc.start()
         print(i, " started!!!!")
-        process_list[i].start()
 
-    for i in process_list:
-        i.join()
+    for i, proc in enumerate(process_list):
+        proc.join()
         print(i, " joined#################")
 
     path_proc_dict = dict()
@@ -41,13 +62,15 @@ def all_pair_shortest_path_multi_processor(topology, edge_idx_dict, k, number_pr
     path_path_len_proc_dict = dict()
     path_total_path_len_proc_dict = dict()
     path_split_proc_dict = dict()
+    assert return_dict is not None
     for i in processor_index_src_dst_dict:
         print(f"reading {i}")
-        path_proc_dict[i] = return_dict[i][0]
-        path_edge_idx_proc_dict[i] = return_dict[i][1]
-        path_path_len_proc_dict[i] = return_dict[i][2]
-        path_total_path_len_proc_dict[i] = return_dict[i][3]
-        path_split_proc_dict[i] = return_dict[i][4]
+        description = return_dict[i]
+        path_proc_dict[i] = description[0]
+        path_edge_idx_proc_dict[i] = description[1]
+        path_path_len_proc_dict[i] = description[2]
+        path_total_path_len_proc_dict[i] = description[3]
+        path_split_proc_dict[i] = description[4]
 
     paths = dict()
     path_edge_idx_mapping = dict()
@@ -64,20 +87,28 @@ def all_pair_shortest_path_multi_processor(topology, edge_idx_dict, k, number_pr
     return paths, path_edge_idx_mapping, path_path_len_mapping, path_total_path_len_mapping, path_split_ratio_mapping
 
 
-def get_edge_indices(path, edge_idx_dict):
+def get_edge_indices(path: List[int], edge_idx_dict: Dict[Tuple[int, int], int]) -> List[int]:
     lid_list = []
     for link in zip(path, path[1:]):
         lid_list.append(edge_idx_dict[link])
     return lid_list
 
 
-def k_shortest_path_list(topology, edge_idx_dict, list_src_dst, k, base_split, split_type,
-                         return_dict, PID=0, add_reverse=True):
-    paths = dict()
-    path_edge_idx_mapping = defaultdict(dict)
-    path_path_len_mapping = dict()
-    path_total_path_len_mapping = defaultdict(int)
-    path_to_split_ratios = dict()
+def k_shortest_path_list(
+    topology: nx.DiGraph,
+    edge_idx_dict: Dict[Tuple[int, int], int],
+    list_src_dst: List[Tuple[int, int]],
+    k: int, base_split: float, split_type: int,
+    return_dict: Dict[int, PathDescription],
+    PID=0, add_reverse=True
+) -> Dict[int, PathDescription]:
+    paths: Dict[Tuple[int, int], List[List[int]]] = dict()
+    path_edge_idx_mapping: Dict[Tuple[int, int], Dict[int, np.ndarray]] =\
+        defaultdict(dict)
+    path_path_len_mapping: Dict[Tuple[int, int], Dict[int, int]] = dict()
+    path_total_path_len_mapping: Dict[Tuple[int, int], List[int]] =\
+        defaultdict(int)
+    path_to_split_ratios: Dict[Tuple[int, int], np.ndarray] = dict()
     for (i, j) in list_src_dst:
         paths[i, j] = k_shortest_path(topology, i, j, k)
         path_to_split_ratios[i, j] = path_split_ratio.get_split_ratios_specific_path(paths[i, j], base_split, split_type, k)
@@ -110,12 +141,9 @@ def k_shortest_path_list(topology, edge_idx_dict, list_src_dst, k, base_split, s
                         path_total_path_len_mapping, path_to_split_ratios]
 
 
-def k_shortest_path(topology, src, dest, k):
+def k_shortest_path(topology: nx.DiGraph, src: int, dest: int, k: int) -> List[List[int]]:
     return list(itertools.islice(nx.shortest_simple_paths(topology, src, dest), k))
 
 
-def list_to_string(my_list, separator=","):
-    str_path = str(my_list[0])
-    for i in range(1, len(my_list)):
-        str_path += separator + str(my_list[i])
-    return str_path
+def list_to_string(my_list: List, separator=",") -> str:
+    return separator.join(my_list)

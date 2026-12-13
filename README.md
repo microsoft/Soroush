@@ -31,9 +31,13 @@
 ```
 
 ## Installation
-Soroush is implemented in Python. We tested this repo on Ubuntu 18.04 and Python 3.8.13.
+Soroush is implemented in Python. We tested this repo on Ubuntu 18.04 and Python 3.8.13. We have updated it to work with more recent Python versions as well.
 
+* Clone the repository with its `gitmodules` recursively to get `NCFlow`, `POP` and `Gavel`.
 
+```bash
+git clone --recurse-submodules https://github.com/microsoft/Soroush.git
+```
 
 * Install the necessary requirements.
 
@@ -41,12 +45,9 @@ Soroush is implemented in Python. We tested this repo on Ubuntu 18.04 and Python
 pip install -r requirements.txt
 ```
 
-* Install Gurobi. Our experiments are on Gurobi v9.1.
+* The above also install `gurobipy`, as well as requirements for Gavel, POP and NCFlow.
 
-```bash
-conda install gurobi=9.1.1
-```
-You also need a license for Gurobi. If you are in academia, you can follow the instructions on Gurobi's website to obtain a license.
+* You also need a license for Gurobi. If you are in academia, you can follow the instructions on Gurobi's website to obtain a license.
 
 * Please refer to the README under `cluster_scheduling` and `traffic_engineering` for problem specific installation guidelines.
 

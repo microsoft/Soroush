@@ -398,9 +398,10 @@ FodyWeavers.xsd
 *.sln.iml
 
 # Soroush related
-cluster_scheduling/gavel
-traffic_engineering/ncflow
-traffic_engineering/POP
+# These are now submodules rather than directories
+# cluster_scheduling/gavel
+# traffic_engineering/ncflow
+# traffic_engineering/POP
 traffic_engineering/outputs
 traffic_engineering/figs
 *.lp

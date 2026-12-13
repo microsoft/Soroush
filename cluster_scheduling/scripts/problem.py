@@ -1,15 +1,14 @@
-import os
-
 import numpy as np
+from os import PathLike
+from pathlib import Path
+from ..utilities import utils, job_split_ratios, constants
 
-from utilities import utils
-from utilities import job_split_ratios
-from utilities import constants
 
-
-class Problem(object):
-    def __init__(self, cluster_spec, job_dict=None, oracle_throughputs=None, throughput_model='gavel', job_mode='single',
-                 seed=0, problem_scale_factor=1, space_sharing=False, priority_mapping=None):
+class Problem:
+    def __init__(
+        self, cluster_spec, job_dict=None, oracle_throughputs=None, throughput_model='gavel', job_mode='single',
+        seed=0, problem_scale_factor=1, space_sharing=False, priority_mapping=None
+    ):
         """ A cluster scheduling problem instance """
 
         self.cluster_spec = cluster_spec
@@ -45,8 +44,8 @@ class Problem(object):
                     prio = self.priority_mapping[job.job_id]
                 self.sparse_job_list.append((jid, (prio, job.scale_factor, throughput_list)))
 
-                split_ratio = job_split_ratios.get_split_ratios_specific_job(throughput_list, 1.1,
-                                                                             split_type=constants.EXPONENTIAL_DECAY)
+                split_ratio = job_split_ratios.get_split_ratios_specific_job(
+                    throughput_list, 1.1, split_type=constants.EXPONENTIAL_DECAY)
                 self.job_id_to_initial_split_ratio[jid] = split_ratio
         else:
             if oracle_throughputs is not None:
@@ -65,8 +64,8 @@ class Problem(object):
     def get_name(self):
         return f"{self.throughput_model}_{self.job_mode}_{self.seed}_{self.problem_scale_factor}"
 
-    def serialize_as_pickle(self, dir_path):
-        file_path = os.path.join(dir_path, '{}_job_scheduling.pkl'.format(self.get_name()))
+    def serialize_as_pickle(self, dir_path: str | PathLike[str]):
+        file_path = Path(dir_path) / f'{self.get_name()}_job_scheduling.pkl'
         utils.write_to_file_as_pickle(self.job_id_to_throughput_mapping, dir_path, file_path)
 
 

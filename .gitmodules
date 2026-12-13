@@ -1,0 +1,16 @@
+# Each submodule is pinned to the commit recorded for its path in this repository
+# (the gitlink), not to a branch: `git submodule update --init` checks out exactly
+# that commit. The local patches (traffic_engineering/*_fixes.patch,
+# cluster_scheduling/gavel_fixes.patch) are written against these commits, and the
+# setup scripts refuse to patch a submodule that is not at its pinned commit.
+# Do not add a `branch` key or use `git submodule update --remote` unless you also
+# update the patches. Pinned commits: `git submodule status`.
+[submodule "traffic_engineering/ncflow"]
+	path = traffic_engineering/ncflow
+	url = https://github.com/netcontract/ncflow.git
+[submodule "cluster_scheduling/gavel"]
+	path = cluster_scheduling/gavel
+	url = https://github.com/stanford-futuredata/gavel.git
+[submodule "traffic_engineering/POP"]
+	path = traffic_engineering/POP
+	url = https://github.com/stanford-futuredata/POP.git

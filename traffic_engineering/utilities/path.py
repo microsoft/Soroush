@@ -2,7 +2,7 @@ from __future__ import absolute_import
 from __future__ import division
 from __future__ import print_function
 
-import utilities
+from .utils import list_to_string
 
 
 class Path(object):
@@ -72,4 +72,4 @@ class Path(object):
         print(self.path)
 
     def get_string(self):
-        return utilities.list_to_string(self.get_path())
+        return list_to_string(self.get_path())

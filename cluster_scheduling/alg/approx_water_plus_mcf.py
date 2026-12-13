@@ -1,30 +1,30 @@
-from collections import defaultdict
-from datetime import datetime
-
 import numpy as np
 import cvxpy as cp
+from datetime import datetime
+from collections import defaultdict
+from . import approx_waterfiller, waterfilling_utils
+from ..scripts.problem import Problem
+from ..gavel.scheduler.job_id_pair import JobIdPair
 
-from cluster_scheduling.alg import approx_waterfiller
-from alg import waterfilling_utils
-from scripts.problem import Problem
-from gavel.scheduler.job_id_pair import JobIdPair
-# from utilities import constants
 
-
-def get_rates(problem: Problem, num_approx_iter, epsilon, k, alpha, beta, priority_aware=False, throughput_aware=False,
-              break_down=False):
+def get_rates(
+    problem: Problem, num_approx_iter, epsilon, k, alpha, beta, priority_aware=False, throughput_aware=False,
+    break_down=False
+):
     st_time = datetime.now()
 
     output = waterfilling_utils.get_vectorized_characteristics(problem)
     normalized_throughput_coeff, throughput_coeff, scale_factor_vector, priority_vector = output
-    job_allocation_matrix, dur = approx_waterfiller.get_rates(problem, num_approx_iter, priority_aware=priority_aware,
-                                                              throughput_aware=throughput_aware, break_down=break_down,
-                                                              return_matrix=True)
+    job_allocation_matrix, dur = approx_waterfiller.get_rates(
+        problem, num_approx_iter, priority_aware=priority_aware,
+        throughput_aware=throughput_aware, break_down=break_down,
+        return_matrix=True)
 
     job_details = problem.sparse_job_list
-    output = compute_throughput_given_jobs(job_details, job_allocation_matrix, normalized_throughput_coeff,
-                                           throughput_coeff, scale_factor_vector, problem.capacity_vector,
-                                           epsilon=epsilon, k=k, alpha=alpha, beta=beta, break_down=break_down)
+    output = compute_throughput_given_jobs(
+        job_details, job_allocation_matrix, normalized_throughput_coeff,
+        throughput_coeff, scale_factor_vector, problem.capacity_vector,
+        epsilon=epsilon, k=k, alpha=alpha, beta=beta, break_down=break_down)
     dur = (datetime.now() - st_time).total_seconds()
     if break_down:
         final_job_allocation_matrix, detailed_dur = output
@@ -41,9 +41,11 @@ def get_rates(problem: Problem, num_approx_iter, epsilon, k, alpha, beta, priori
     return job_id_to_job_rate_mapping, dur
 
 
-def compute_throughput_given_jobs(job_details, job_allocation_matrix, norm_throughput_coefficient,
-                                  throughput_coefficient, scale_factor_vector, gpu_cap, epsilon, k, alpha, beta,
-                                  num_jobs_per_barrier, break_down=False):
+def compute_throughput_given_jobs(
+    job_details, job_allocation_matrix, norm_throughput_coefficient,
+    throughput_coefficient, scale_factor_vector, gpu_cap, epsilon, k, alpha, beta,
+    num_jobs_per_barrier, break_down=False
+):
     if break_down:
         st_time_model = datetime.now()
 
@@ -64,8 +66,9 @@ def compute_throughput_given_jobs(job_details, job_allocation_matrix, norm_throu
     t_lb = cp.Variable(num_bins - 1)
     normalized_effective_throughput = cp.sum(cp.multiply(final_throughput_coefficient, allocation_vars), axis=1)
     total_effective_throughput = cp.sum(cp.multiply(throughput_coefficient, allocation_vars))
-    objective = cp.Maximize((1 - alpha) * cp.sum(cp.multiply(multi_coeff_obj, normalized_effective_throughput)) +
-                            alpha * total_effective_throughput)
+    objective = cp.Maximize(
+        (1 - alpha) * cp.sum(cp.multiply(multi_coeff_obj, normalized_effective_throughput)) +
+        alpha * total_effective_throughput)
 
     last_bin_starting_jidx = num_jobs_per_barrier * (num_bins - 1)
     ub_allowed_violation = additive_term[sorted_job_to_bin[:last_bin_starting_jidx]]
